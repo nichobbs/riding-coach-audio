@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/copy-vad-assets.mjs && vite",
+    "build": "node scripts/copy-vad-assets.mjs && tsc --noEmit && vite build",
     "test": "vitest run",
-    "server": "tsx server/start.ts"
+    "deploy": "npm run build && wrangler deploy",
+    "worker": "wrangler dev"
   },
   "dependencies": {
     "@ricky0123/vad-web": "^0.0.31",
