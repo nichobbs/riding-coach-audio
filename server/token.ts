@@ -7,7 +7,10 @@ export async function createToken(
   opts: { role: Role; room: string; identity: string },
   env: ServerEnv,
 ): Promise<string> {
-  const at = new AccessToken(env.apiKey, env.apiSecret, { identity: opts.identity, ttl: "4h" });
+  const at = new AccessToken(env.apiKey, env.apiSecret, {
+    identity: opts.role === "coach" ? "coach" : "rider-" + opts.identity,
+    ttl: "4h",
+  });
   at.addGrant({
     roomJoin: true,
     room: opts.room,

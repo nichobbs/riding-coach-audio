@@ -1,5 +1,6 @@
 import { connectAsListener, fetchToken, RoomEvent, Track } from "../lib/livekit";
 import { acquireWakeLock } from "../lib/wakeLock";
+import { isCoachIdentity } from "../lib/roles";
 import type { JoinParams } from "../lib/joinParams";
 
 export function mountRider(root: HTMLElement, params: JoinParams) {
@@ -29,7 +30,7 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
     void unlockCtx.resume();
     try {
       status("Connecting...");
-      const { token, url } = await fetchToken(params, "rider-" + Math.random().toString(36).slice(2, 8));
+      const { token, url } = await fetchToken(params, Math.random().toString(36).slice(2, 8));
       const room = await connectAsListener(token, url);
       $("join").hidden = true;
       wake = await acquireWakeLock(navigator);
@@ -55,7 +56,9 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
       room.on(RoomEvent.Reconnecting, () => status("Reconnecting..."));
       room.on(RoomEvent.Reconnected, () => status(hasCoachAudio() ? "Listening" : "Waiting for coach"));
       room.on(RoomEvent.Disconnected, () => status("Disconnected. Reload to rejoin."));
-      room.on(RoomEvent.ParticipantDisconnected, () => status("Coach reconnecting..."));
+      room.on(RoomEvent.ParticipantDisconnected, (p) => {
+        if (isCoachIdentity(p.identity)) status("Coach reconnecting...");
+      });
       room.on(RoomEvent.ConnectionQualityChanged, (q, p) => {
         if (p.isLocal) $("quality").textContent = "Connection: " + q;
       });

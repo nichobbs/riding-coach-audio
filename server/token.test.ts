@@ -53,3 +53,14 @@ describe("POST /api/token", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("identity safety", () => {
+  it("never lets a rider take the coach identity", async () => {
+    const c = claims(await createToken({ role: "rider", room: "r1", identity: "coach" }, env));
+    expect(c.sub).toBe("rider-coach");
+  });
+  it("always gives the coach the fixed identity", async () => {
+    const c = claims(await createToken({ role: "coach", room: "r1", identity: "whoever" }, env));
+    expect(c.sub).toBe("coach");
+  });
+});
