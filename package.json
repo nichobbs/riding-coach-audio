@@ -1,0 +1,25 @@
+{
+  "name": "riding-coach-audio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "server": "tsx server/start.ts"
+  },
+  "dependencies": {
+    "@ricky0123/vad-web": "^0.0.31",
+    "hono": "^4.13.23",
+    "livekit-client": "^2.25.0",
+    "livekit-server-sdk": "^2.20.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
+  }
+}
