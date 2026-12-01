@@ -1,4 +1,4 @@
-import { Room, RoomEvent, Track, AudioPresets } from "livekit-client";
+import { Room, RoomEvent, Track } from "livekit-client";
 
 export async function fetchToken(
   p: { role: "coach" | "rider"; code: string; name: string },
@@ -15,19 +15,7 @@ export async function fetchToken(
   return res.json();
 }
 
-export async function connectAndPublish(track: MediaStreamTrack, token: string, url: string): Promise<Room> {
-  const room = new Room();
-  await room.connect(url, token);
-  await room.localParticipant.publishTrack(track, {
-    source: Track.Source.Microphone,
-    dtx: true,
-    red: true,
-    audioPreset: AudioPresets.speech,
-  });
-  return room;
-}
-
-export async function connectAsListener(token: string, url: string): Promise<Room> {
+export async function connectToRoom(token: string, url: string): Promise<Room> {
   const room = new Room();
   await room.connect(url, token);
   return room;
