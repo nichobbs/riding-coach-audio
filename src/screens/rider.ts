@@ -2,6 +2,8 @@ import { AudioPresets, type RemoteParticipant, type Room } from "livekit-client"
 import { startGatedMic, type GatedMic } from "../audio/gatedMic";
 import { connectToRoom, fetchToken, RoomEvent, Track } from "../lib/livekit";
 import type { JoinParams } from "../lib/joinParams";
+import { joinTarget } from "../lib/landing";
+import { canBecomeCoach } from "../lib/roleSwitch";
 import { createReplyWindow } from "../lib/replyWindow";
 import { decodeState, defaultTalkState, isAddressed, riderMicMode, riderTrackPermissions } from "../lib/talkState";
 import { acquireWakeLock } from "../lib/wakeLock";
@@ -16,6 +18,7 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
     <p id="talking"></p>
     <p id="mic" role="status"></p>
     <button id="mute" hidden>Mute my mic</button>
+    <button id="become" disabled hidden>Become coach</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label>
     <p id="quality"></p>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
@@ -67,10 +70,16 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
       }
     }
 
+    $("become").addEventListener("click", async () => {
+      await room.disconnect();
+      location.href = joinTarget("coach", params.code, params.name) ?? "/";
+    });
+
     async function evaluate() {
       if (busy) return;
       busy = true;
       try {
+        $<HTMLButtonElement>("become").disabled = !canBecomeCoach([...room.remoteParticipants.values()].map((p) => p.identity));
         const list = coaches();
         const coach = list[0];
         const talk = coach ? decodeState(coach.attributes) : defaultTalkState();
@@ -134,6 +143,7 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
       status("Disconnected. Reload to rejoin.");
     });
     $("mute").hidden = false;
+    $("become").hidden = false;
   }
 
   $("join").addEventListener("click", async () => {

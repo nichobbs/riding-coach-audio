@@ -12,7 +12,8 @@ One-way live audio from a coach to riders' earphones. The coach's phone detects 
 ## Using it
 - Open the site, tap **Create session**. Share the 6-character code or the link (`/?code=ABC234`).
 - Everyone opens the link or types the code on the landing page, then taps **Join as rider** or **Join as coach**.
-- Anyone with the code can join as coach, so only share it with people you trust. Codes expire after 12 hours.
+- Only one person can be coach at a time. The coach can tap **Switch to rider** to hand over, and riders see **Become coach** enabled once no coach is connected. A coach who refreshes or drops out and returns keeps her seat; if she vanishes entirely the role frees up after LiveKit drops her (about 15 seconds).
+- Anyone with the code can join as rider or take a free coach seat, so only share it with people you trust. Codes expire after 12 hours.
 
 ## Talking during a lesson
 - Everyone enters a name on the landing page. The coach sees riders by name.
@@ -37,3 +38,6 @@ One-way live audio from a coach to riders' earphones. The coach's phone detects 
 - [ ] Rider mic indicator on the phone goes away after the window closes (iOS and Android)
 - [ ] Group mode with three phones: everyone hears everyone, no feedback with earphones
 - [ ] Rider joining while specific riders are selected hears nothing until selected
+- [ ] Second phone tries "Join as coach" while a coach is live: refused with "Someone is already coaching"
+- [ ] Coach taps Switch to rider: a rider's Become coach button enables and works
+- [ ] Coach refreshes the page mid-lesson and gets her seat back

@@ -10,6 +10,7 @@ export async function fetchToken(
     body: JSON.stringify({ role: p.role, code: p.code, name: p.name, identity }),
   });
   if (res.status === 404) throw new Error("Session not found. Check the code.");
+  if (res.status === 409) throw new Error("Someone is already coaching. Join as a rider instead.");
   if (res.status === 429) throw new Error("Too many attempts, try again shortly.");
   if (!res.ok) throw new Error("Could not get a token");
   return res.json();

@@ -1,14 +1,26 @@
 import { startGatedMic, type GatedMic } from "../audio/gatedMic";
+import { getCoachId } from "../lib/coachIdentity";
+import { joinTarget } from "../lib/landing";
 import { connectToRoom, fetchToken, RoomEvent, Track } from "../lib/livekit";
 import type { JoinParams } from "../lib/joinParams";
 import { coachTrackPermissions, encodeState, type TalkState } from "../lib/talkState";
 import type { RemoteParticipant, Room } from "livekit-client";
+
+function safeStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
 
 export function mountCoach(root: HTMLElement, params: JoinParams) {
   root.innerHTML = `
     <h1>Coach: ${params.name.replace(/[<>&]/g, "")}</h1>
     <p id="status">Ready</p>
     <button id="toggle">Start lesson</button>
+    <button id="switch">Switch to rider</button>
+    <a id="rider-link" href="#" hidden>Join as a rider instead</a>
     <div><meter id="level" min="0" max="1" value="0"></meter> <span id="tx">Silent</span></div>
     <label>Sensitivity <input id="sens" type="range" min="0.1" max="0.9" step="0.05" value="0.5"></label>
     <button id="mute">Mute</button>
@@ -107,22 +119,33 @@ export function mountCoach(root: HTMLElement, params: JoinParams) {
     $("mute").textContent = muted ? "Unmute" : "Mute";
   });
 
+  async function endLesson() {
+    await mic?.stop();
+    await room?.disconnect();
+    audioEls.forEach((a) => a.remove());
+    audioEls.length = 0;
+    room = null;
+    mic = null;
+    $("controls").hidden = true;
+    $("toggle").textContent = "Start lesson";
+  }
+
+  const riderUrl = joinTarget("rider", params.code, params.name) ?? "/";
+  $("rider-link").setAttribute("href", riderUrl);
+  $("switch").addEventListener("click", async () => {
+    await endLesson();
+    location.href = riderUrl;
+  });
+
   $("toggle").addEventListener("click", async () => {
     if (room) {
-      await mic?.stop();
-      await room.disconnect();
-      audioEls.forEach((a) => a.remove());
-      audioEls.length = 0;
-      room = null;
-      mic = null;
-      $("controls").hidden = true;
-      $("toggle").textContent = "Start lesson";
+      await endLesson();
       status("Lesson ended");
       return;
     }
     try {
       status("Starting...");
-      const { token, url } = await fetchToken(params, Math.random().toString(36).slice(2, 8));
+      const { token, url } = await fetchToken(params, getCoachId(safeStorage(), params.code));
       const r = await connectToRoom(token, url);
       room = r;
       await r.startAudio().catch(() => {});
@@ -171,6 +194,7 @@ export function mountCoach(root: HTMLElement, params: JoinParams) {
     } catch (err) {
       const e = err as Error;
       status(e.name === "NotAllowedError" ? "Microphone blocked: allow mic access and retry" : e.message);
+      $("rider-link").hidden = !e.message.includes("already coaching");
       await mic?.stop().catch(() => {});
       await room?.disconnect();
       room = null;
