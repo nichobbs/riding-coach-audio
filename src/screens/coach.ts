@@ -42,7 +42,7 @@ export function mountCoach(root: HTMLElement, params: JoinParams) {
       const ctx = new AudioContext();
       await ctx.resume();
       const pipe = createCoachPipeline(ctx, mic, { lookaheadMs: 200 });
-      const { token, url } = await fetchToken(params, "coach");
+      const { token, url } = await fetchToken(params, Math.random().toString(36).slice(2, 8));
       const room = await connectAndPublish(pipe.output, token, url);
       const gate = createVoiceGate({ hangoverMs: 600, threshold });
       const vad = await startVad(mic, (p) => {

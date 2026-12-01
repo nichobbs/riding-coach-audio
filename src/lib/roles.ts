@@ -1,4 +1,4 @@
-/** The server fixes the coach's identity to "coach" and prefixes every rider with "rider-". */
+/** The server gives coaches a "coach-" identity prefix and riders "rider-". */
 export function isCoachIdentity(identity: string): boolean {
-  return identity === "coach";
+  return identity.startsWith("coach-");
 }

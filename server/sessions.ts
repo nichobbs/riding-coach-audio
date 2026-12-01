@@ -1,20 +1,17 @@
+import { CODE_ALPHABET as ALPHABET, CODE_LENGTH, normalizeCode } from "../shared/code";
+
+export { normalizeCode };
+
 export type KVLike = {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
 };
 
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols, no 0/1/I/O
-const CODE_LENGTH = 6;
 const TTL_SECONDS = 12 * 60 * 60;
 
 export function generateCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join(""); // 256 % 32 === 0: unbiased
-}
-
-export function normalizeCode(input: string): string | null {
-  const code = input.toUpperCase().replace(/[\s-]/g, "");
-  return code.length === CODE_LENGTH && [...code].every((c) => ALPHABET.includes(c)) ? code : null;
 }
 
 export async function createSession(kv: KVLike, gen: () => string = generateCode): Promise<string> {

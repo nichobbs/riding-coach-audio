@@ -1,20 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { parseJoinParams } from "./joinParams";
+import { parseJoinParams, normalizeCode } from "./joinParams";
+
+describe("normalizeCode", () => {
+  it("uppercases and strips spaces and dashes", () => {
+    expect(normalizeCode(" ab c-234 ")).toBe("ABC234");
+  });
+  it("rejects wrong length or ambiguous characters", () => {
+    expect(normalizeCode("ABC12")).toBeNull();
+    expect(normalizeCode("ABCOI0")).toBeNull();
+  });
+});
 
 describe("parseJoinParams", () => {
-  it("parses a coach link", () => {
-    expect(parseJoinParams("https://x.test/coach?room=lesson1&key=abc")).toEqual({ role: "coach", room: "lesson1", passcode: "abc" });
+  it("parses a coach link with a lowercase code", () => {
+    expect(parseJoinParams("https://x.test/coach?code=abc234")).toEqual({ role: "coach", code: "ABC234" });
   });
   it("parses a rider link", () => {
-    expect(parseJoinParams("https://x.test/rider?room=lesson1&key=abc")).toEqual({ role: "rider", room: "lesson1", passcode: "abc" });
+    expect(parseJoinParams("https://x.test/rider?code=ABC234")).toEqual({ role: "rider", code: "ABC234" });
   });
-  it("returns null when key is missing", () => {
-    expect(parseJoinParams("https://x.test/rider?room=lesson1")).toBeNull();
+  it("returns null when the code is missing or invalid", () => {
+    expect(parseJoinParams("https://x.test/rider")).toBeNull();
+    expect(parseJoinParams("https://x.test/rider?code=ABC")).toBeNull();
   });
   it("returns null for an unknown path", () => {
-    expect(parseJoinParams("https://x.test/admin?room=a&key=b")).toBeNull();
-  });
-  it("returns null when room is missing", () => {
-    expect(parseJoinParams("https://x.test/coach?key=abc")).toBeNull();
+    expect(parseJoinParams("https://x.test/admin?code=ABC234")).toBeNull();
   });
 });

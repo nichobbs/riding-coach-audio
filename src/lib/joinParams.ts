@@ -1,4 +1,7 @@
-export type JoinParams = { role: "coach" | "rider"; room: string; passcode: string };
+import { normalizeCode } from "../../shared/code";
+
+export { normalizeCode };
+export type JoinParams = { role: "coach" | "rider"; code: string };
 
 export function parseJoinParams(url: string): JoinParams | null {
   let u: URL;
@@ -9,8 +12,6 @@ export function parseJoinParams(url: string): JoinParams | null {
   }
   const role = u.pathname.replace(/^\/+|\/+$/g, "");
   if (role !== "coach" && role !== "rider") return null;
-  const room = u.searchParams.get("room");
-  const passcode = u.searchParams.get("key");
-  if (!room || !passcode) return null;
-  return { role, room, passcode };
+  const code = normalizeCode(u.searchParams.get("code") ?? "");
+  return code ? { role, code } : null;
 }

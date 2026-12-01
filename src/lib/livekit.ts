@@ -1,13 +1,16 @@
 import { Room, RoomEvent, Track, AudioPresets } from "livekit-client";
-import type { JoinParams } from "./joinParams";
 
-export async function fetchToken(p: JoinParams, identity: string): Promise<{ token: string; url: string }> {
+export async function fetchToken(
+  p: { role: "coach" | "rider"; code: string },
+  identity: string,
+): Promise<{ token: string; url: string }> {
   const res = await fetch("/api/token", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ role: p.role, room: p.room, passcode: p.passcode, identity }),
+    body: JSON.stringify({ role: p.role, code: p.code, identity }),
   });
-  if (res.status === 403) throw new Error("Wrong or missing lesson key");
+  if (res.status === 404) throw new Error("Session not found. Check the code.");
+  if (res.status === 429) throw new Error("Too many attempts, try again shortly.");
   if (!res.ok) throw new Error("Could not get a token");
   return res.json();
 }
