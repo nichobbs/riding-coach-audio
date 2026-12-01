@@ -30,17 +30,23 @@ const post = (path: string, body: unknown, b = bindings()) =>
   app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, b);
 
 describe("createToken", () => {
-  it("lets a coach publish, with a coach- identity", async () => {
-    const c = claims(await createToken({ role: "coach", room: "R1", identity: "ab" }, env));
+  it("lets a coach publish microphone only, with name and attribute rights", async () => {
+    const c = claims(await createToken({ role: "coach", room: "R1", identity: "ab", name: "Sam" }, env));
     expect(c.video.canPublish).toBe(true);
+    expect(c.video.canPublishSources).toEqual(["microphone"]);
+    expect(c.video.canUpdateOwnMetadata).toBe(true);
     expect(c.video.room).toBe("R1");
     expect(c.sub).toBe("coach-ab");
+    expect(c.name).toBe("Sam");
   });
-  it("lets a rider subscribe but not publish, with a rider- identity", async () => {
-    const c = claims(await createToken({ role: "rider", room: "R1", identity: "coach" }, env));
-    expect(c.video.canPublish).toBe(false);
+  it("lets a rider publish microphone only and not update attributes", async () => {
+    const c = claims(await createToken({ role: "rider", room: "R1", identity: "coach", name: "Jo" }, env));
+    expect(c.video.canPublish).toBe(true);
+    expect(c.video.canPublishSources).toEqual(["microphone"]);
+    expect(c.video.canUpdateOwnMetadata).not.toBe(true);
     expect(c.video.canSubscribe).toBe(true);
     expect(c.sub).toBe("rider-coach");
+    expect(c.name).toBe("Jo");
   });
 });
 
@@ -67,27 +73,40 @@ describe("POST /api/token", () => {
   }
   it("gives a coach token for a known code, tolerating lowercase and spaces", async () => {
     const { b, code } = await withSession();
-    const res = await post("/api/token", { role: "coach", code: " " + code.toLowerCase() + " ", identity: "x" }, b);
+    const res = await post("/api/token", { role: "coach", code: " " + code.toLowerCase() + " ", identity: "x", name: "Sam" }, b);
     expect(res.status).toBe(200);
     const json = (await res.json()) as { token: string; url: string };
     expect(json.url).toBe("wss://example.livekit.test");
     expect(claims(json.token).video.canPublish).toBe(true);
     expect(claims(json.token).video.room).toBe(code);
   });
-  it("gives a rider a listen-only token", async () => {
+  it("gives a rider a microphone-only token", async () => {
     const { b, code } = await withSession();
-    const res = await post("/api/token", { role: "rider", code, identity: "x" }, b);
-    expect(claims(((await res.json()) as { token: string }).token).video.canPublish).toBe(false);
+    const res = await post("/api/token", { role: "rider", code, identity: "x", name: "Jo" }, b);
+    const t = claims(((await res.json()) as { token: string }).token);
+    expect(t.video.canPublishSources).toEqual(["microphone"]);
+    expect(t.name).toBe("Jo");
   });
   it("returns 404 for an unknown code", async () => {
-    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x" })).status).toBe(404);
+    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x", name: "Jo" })).status).toBe(404);
   });
   it("returns 400 for a missing role", async () => {
     const { b, code } = await withSession();
-    expect((await post("/api/token", { code, identity: "x" }, b)).status).toBe(400);
+    expect((await post("/api/token", { code, identity: "x", name: "Jo" }, b)).status).toBe(400);
+  });
+  it("returns 400 for a missing, blank or over-long name", async () => {
+    const { b, code } = await withSession();
+    for (const name of [undefined, "   ", "x".repeat(31)]) {
+      expect((await post("/api/token", { role: "rider", code, identity: "x", name }, b)).status).toBe(400);
+    }
+  });
+  it("trims the name", async () => {
+    const { b, code } = await withSession();
+    const res = await post("/api/token", { role: "rider", code, identity: "x", name: "  Jo  " }, b);
+    expect(claims(((await res.json()) as { token: string }).token).name).toBe("Jo");
   });
   it("returns 429 when rate limited", async () => {
     const b = bindings({ LIMITER: { limit: async () => ({ success: false }) } });
-    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x" }, b)).status).toBe(429);
+    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x", name: "Jo" }, b)).status).toBe(429);
   });
 });

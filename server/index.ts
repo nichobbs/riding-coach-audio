@@ -33,15 +33,17 @@ app.post("/api/token", async (c) => {
     return c.json({ error: "bad request" }, 400);
   }
   const { role, code, identity } = body;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
   const normalized = typeof code === "string" ? normalizeCode(code) : null;
-  if ((role !== "coach" && role !== "rider") || !normalized || typeof identity !== "string" || !identity) {
+  if ((role !== "coach" && role !== "rider") || !normalized || typeof identity !== "string" || !identity ||
+      name.length < 1 || name.length > 30) {
     return c.json({ error: "bad request" }, 400);
   }
   if (!(await sessionExists(c.env.SESSIONS, normalized))) {
     return c.json({ error: "session not found" }, 404);
   }
   const token = await createToken(
-    { role: role as Role, room: normalized, identity },
+    { role: role as Role, room: normalized, identity, name },
     { apiKey: c.env.LIVEKIT_API_KEY, apiSecret: c.env.LIVEKIT_API_SECRET },
   );
   return c.json({ token, url: c.env.LIVEKIT_URL });
