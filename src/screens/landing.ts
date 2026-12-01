@@ -14,6 +14,8 @@ export function mountLanding(root: HTMLElement, prefillCode: string) {
     </section>
     <section>
       <h2>Join a session</h2>
+      <input id="name" placeholder="Your name" maxlength="30" autocomplete="given-name"
+        style="font-size:1.5rem;width:100%;box-sizing:border-box;margin-bottom:.5rem">
       <input id="join-code" placeholder="6-character code" maxlength="12" autocapitalize="characters"
         autocomplete="off" style="font-size:1.5rem;width:100%;box-sizing:border-box">
       <button id="as-rider">Join as rider</button>
@@ -24,6 +26,10 @@ export function mountLanding(root: HTMLElement, prefillCode: string) {
   const input = $<HTMLInputElement>("join-code");
   input.value = prefillCode;
   const msg = (s: string) => ($("msg").textContent = s);
+  const nameInput = $<HTMLInputElement>("name");
+  try {
+    nameInput.value = localStorage.getItem("lessonName") ?? "";
+  } catch {}
 
   let link = "";
   $("create").addEventListener("click", async () => {
@@ -52,8 +58,12 @@ export function mountLanding(root: HTMLElement, prefillCode: string) {
   });
   for (const role of ["rider", "coach"] as const) {
     $("as-" + role).addEventListener("click", () => {
-      const target = joinTarget(role, input.value);
-      if (!target) return msg("Enter the 6-character code");
+      if (!nameInput.value.trim()) return msg("Enter your name");
+      const target = joinTarget(role, input.value, nameInput.value);
+      if (!target) return msg("Enter the 6-character code and a name up to 30 characters");
+      try {
+        localStorage.setItem("lessonName", nameInput.value.trim());
+      } catch {}
       location.href = target;
     });
   }

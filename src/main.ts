@@ -1,4 +1,4 @@
-import { parseJoinParams } from "./lib/joinParams";
+import { normalizeCode, parseJoinParams } from "./lib/joinParams";
 
 const root = document.getElementById("app")!;
 const params = parseJoinParams(location.href);
@@ -8,7 +8,9 @@ if (path === "" || path === "/") {
   const prefill = new URLSearchParams(location.search).get("code") ?? "";
   import("./screens/landing").then((m) => m.mountLanding(root, prefill));
 } else if (!params) {
-  root.innerHTML = '<p>That link is missing a valid session code.</p><p><a href="/">Back to start</a></p>';
+  // Link without a name (or with a bad code): send them to the landing page, keeping a valid code.
+  const code = normalizeCode(new URLSearchParams(location.search).get("code") ?? "");
+  location.replace(code ? `/?code=${code}` : "/");
 } else if (params.role === "coach") {
   import("./screens/coach").then((m) => m.mountCoach(root, params));
 } else {

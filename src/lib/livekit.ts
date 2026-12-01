@@ -1,13 +1,13 @@
 import { Room, RoomEvent, Track, AudioPresets } from "livekit-client";
 
 export async function fetchToken(
-  p: { role: "coach" | "rider"; code: string },
+  p: { role: "coach" | "rider"; code: string; name: string },
   identity: string,
 ): Promise<{ token: string; url: string }> {
   const res = await fetch("/api/token", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ role: p.role, code: p.code, identity }),
+    body: JSON.stringify({ role: p.role, code: p.code, name: p.name, identity }),
   });
   if (res.status === 404) throw new Error("Session not found. Check the code.");
   if (res.status === 429) throw new Error("Too many attempts, try again shortly.");

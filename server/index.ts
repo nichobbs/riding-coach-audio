@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createToken, type Role } from "./token";
+import { normalizeName } from "../shared/name";
 import { createSession, normalizeCode, sessionExists, type KVLike } from "./sessions";
 
 export type Bindings = {
@@ -33,10 +34,9 @@ app.post("/api/token", async (c) => {
     return c.json({ error: "bad request" }, 400);
   }
   const { role, code, identity } = body;
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const name = typeof body.name === "string" ? normalizeName(body.name) : null;
   const normalized = typeof code === "string" ? normalizeCode(code) : null;
-  if ((role !== "coach" && role !== "rider") || !normalized || typeof identity !== "string" || !identity ||
-      name.length < 1 || name.length > 30) {
+  if ((role !== "coach" && role !== "rider") || !normalized || typeof identity !== "string" || !identity || !name) {
     return c.json({ error: "bad request" }, 400);
   }
   if (!(await sessionExists(c.env.SESSIONS, normalized))) {
