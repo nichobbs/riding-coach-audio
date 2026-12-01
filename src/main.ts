@@ -2,8 +2,13 @@ import { parseJoinParams } from "./lib/joinParams";
 
 const root = document.getElementById("app")!;
 const params = parseJoinParams(location.href);
-if (!params) {
-  root.innerHTML = "<p>This link is missing its lesson details. Ask your coach for a new link.</p>";
+const path = location.pathname.replace(/\/+$/, "");
+
+if (path === "" || path === "/") {
+  const prefill = new URLSearchParams(location.search).get("code") ?? "";
+  import("./screens/landing").then((m) => m.mountLanding(root, prefill));
+} else if (!params) {
+  root.innerHTML = '<p>That link is missing a valid session code.</p><p><a href="/">Back to start</a></p>';
 } else if (params.role === "coach") {
   import("./screens/coach").then((m) => m.mountCoach(root, params));
 } else {

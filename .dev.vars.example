@@ -1,4 +1,3 @@
 # Copy to .dev.vars for `wrangler dev`; in production use `wrangler secret put <NAME>`
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
-LESSON_PASSCODE=

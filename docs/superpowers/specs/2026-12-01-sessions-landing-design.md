@@ -13,7 +13,7 @@ Replace the shared lesson passcode with self-service sessions. Anyone creates a 
 - Accounts, session lists, ending sessions early, more than one active coach being prevented.
 
 ## Design (calls marked)
-- Code: 6 chars from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` minus ambiguous glyphs, 32-symbol alphabet (call: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), generated with `crypto.getRandomValues` (32 divides 256, so unbiased). Input is uppercased and trimmed.
+- Code: 6 chars from the 32-symbol alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/1/I/O; call), generated with `crypto.getRandomValues` (32 divides 256, so unbiased). Input is uppercased and trimmed.
 - Store: Cloudflare KV binding `SESSIONS`, key `s:<code>`, TTL 12 h (call). Create retries on collision.
 - `POST /api/session` returns `{ code }`. Rate limited per IP.
 - `POST /api/token` body `{ role, code, identity }`. Unknown code: 404. Role "coach" gets publish rights; identity is `coach-<identity>`, riders `rider-<identity>` (call: several coaches allowed, identities cannot collide across roles).
