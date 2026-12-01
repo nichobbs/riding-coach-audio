@@ -1,14 +1,29 @@
 import { Hono } from "hono";
-import { createToken, passcodeMatches, type Role } from "./token";
+import { createToken, type Role } from "./token";
+import { createSession, normalizeCode, sessionExists, type KVLike } from "./sessions";
 
 export type Bindings = {
   LIVEKIT_API_KEY: string;
   LIVEKIT_API_SECRET: string;
   LIVEKIT_URL: string;
-  LESSON_PASSCODE: string;
+  SESSIONS: KVLike;
+  LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 };
 
 export const app = new Hono<{ Bindings: Bindings }>();
+
+app.use("/api/*", async (c, next) => {
+  const key = c.req.header("cf-connecting-ip") ?? "unknown";
+  if (c.env.LIMITER && !(await c.env.LIMITER.limit({ key })).success) {
+    return c.json({ error: "too many requests" }, 429);
+  }
+  await next();
+});
+
+app.post("/api/session", async (c) => {
+  const code = await createSession(c.env.SESSIONS);
+  return c.json({ code });
+});
 
 app.post("/api/token", async (c) => {
   let body: Record<string, unknown>;
@@ -17,17 +32,17 @@ app.post("/api/token", async (c) => {
   } catch {
     return c.json({ error: "bad request" }, 400);
   }
-  const { role, room, passcode, identity } = body;
-  if ((role !== "coach" && role !== "rider") || typeof room !== "string" || !room ||
-      typeof passcode !== "string" || typeof identity !== "string" || !identity) {
+  const { role, code, identity } = body;
+  const normalized = typeof code === "string" ? normalizeCode(code) : null;
+  if ((role !== "coach" && role !== "rider") || !normalized || typeof identity !== "string" || !identity) {
     return c.json({ error: "bad request" }, 400);
   }
-  if (!(await passcodeMatches(passcode, c.env.LESSON_PASSCODE))) {
-    return c.json({ error: "forbidden" }, 403);
+  if (!(await sessionExists(c.env.SESSIONS, normalized))) {
+    return c.json({ error: "session not found" }, 404);
   }
   const token = await createToken(
-    { role: role as Role, room, identity },
-    { apiKey: c.env.LIVEKIT_API_KEY, apiSecret: c.env.LIVEKIT_API_SECRET, passcode: c.env.LESSON_PASSCODE },
+    { role: role as Role, room: normalized, identity },
+    { apiKey: c.env.LIVEKIT_API_KEY, apiSecret: c.env.LIVEKIT_API_SECRET },
   );
   return c.json({ token, url: c.env.LIVEKIT_URL });
 });

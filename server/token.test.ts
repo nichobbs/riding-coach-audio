@@ -1,66 +1,93 @@
 import { describe, it, expect } from "vitest";
 import { createToken, type ServerEnv } from "./token";
 import { app } from "./index";
+import { sessionExists, type KVLike } from "./sessions";
 
-const env: ServerEnv = { apiKey: "devkey", apiSecret: "devsecret-devsecret-devsecret-12345", passcode: "letmein" };
-const bindings = {
-  LIVEKIT_API_KEY: env.apiKey,
-  LIVEKIT_API_SECRET: env.apiSecret,
-  LESSON_PASSCODE: env.passcode,
-  LIVEKIT_URL: "wss://example.livekit.test",
-};
+const env: ServerEnv = { apiKey: "devkey", apiSecret: "devsecret-devsecret-devsecret-12345" };
+
+function memKV(): KVLike {
+  const s = new Map<string, string>();
+  return { get: async (k) => s.get(k) ?? null, put: async (k, v) => void s.set(k, v) };
+}
+
+function bindings(over: Record<string, unknown> = {}) {
+  return {
+    LIVEKIT_API_KEY: env.apiKey,
+    LIVEKIT_API_SECRET: env.apiSecret,
+    LIVEKIT_URL: "wss://example.livekit.test",
+    SESSIONS: memKV(),
+    LIMITER: { limit: async () => ({ success: true }) },
+    ...over,
+  };
+}
 
 function claims(token: string) {
   const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(atob(payload));
 }
 
-const post = (body: unknown) =>
-  app.request(
-    "/api/token",
-    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
-    bindings,
-  );
+const post = (path: string, body: unknown, b = bindings()) =>
+  app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, b);
 
 describe("createToken", () => {
-  it("lets a coach publish", async () => {
-    const c = claims(await createToken({ role: "coach", room: "r1", identity: "coach" }, env));
+  it("lets a coach publish, with a coach- identity", async () => {
+    const c = claims(await createToken({ role: "coach", room: "R1", identity: "ab" }, env));
     expect(c.video.canPublish).toBe(true);
-    expect(c.video.room).toBe("r1");
+    expect(c.video.room).toBe("R1");
+    expect(c.sub).toBe("coach-ab");
   });
-  it("lets a rider subscribe but not publish", async () => {
-    const c = claims(await createToken({ role: "rider", room: "r1", identity: "rider-1" }, env));
+  it("lets a rider subscribe but not publish, with a rider- identity", async () => {
+    const c = claims(await createToken({ role: "rider", room: "R1", identity: "coach" }, env));
     expect(c.video.canPublish).toBe(false);
     expect(c.video.canSubscribe).toBe(true);
-    expect(c.video.room).toBe("r1");
+    expect(c.sub).toBe("rider-coach");
+  });
+});
+
+describe("POST /api/session", () => {
+  it("creates a session and returns its code", async () => {
+    const b = bindings();
+    const res = await post("/api/session", {}, b);
+    expect(res.status).toBe(200);
+    const { code } = (await res.json()) as { code: string };
+    expect(code).toMatch(/^[A-Z2-9]{6}$/);
+    expect(await sessionExists(b.SESSIONS, code)).toBe(true);
+  });
+  it("returns 429 when rate limited", async () => {
+    const b = bindings({ LIMITER: { limit: async () => ({ success: false }) } });
+    expect((await post("/api/session", {}, b)).status).toBe(429);
   });
 });
 
 describe("POST /api/token", () => {
-  it("returns token and url for the right passcode", async () => {
-    const res = await post({ role: "rider", room: "r1", passcode: "letmein", identity: "rider-1" });
+  async function withSession() {
+    const b = bindings();
+    const { code } = (await (await post("/api/session", {}, b)).json()) as { code: string };
+    return { b, code };
+  }
+  it("gives a coach token for a known code, tolerating lowercase and spaces", async () => {
+    const { b, code } = await withSession();
+    const res = await post("/api/token", { role: "coach", code: " " + code.toLowerCase() + " ", identity: "x" }, b);
     expect(res.status).toBe(200);
     const json = (await res.json()) as { token: string; url: string };
     expect(json.url).toBe("wss://example.livekit.test");
-    expect(claims(json.token).video.canPublish).toBe(false);
+    expect(claims(json.token).video.canPublish).toBe(true);
+    expect(claims(json.token).video.room).toBe(code);
   });
-  it("rejects a wrong passcode with 403", async () => {
-    const res = await post({ role: "coach", room: "r1", passcode: "nope", identity: "c" });
-    expect(res.status).toBe(403);
+  it("gives a rider a listen-only token", async () => {
+    const { b, code } = await withSession();
+    const res = await post("/api/token", { role: "rider", code, identity: "x" }, b);
+    expect(claims(((await res.json()) as { token: string }).token).video.canPublish).toBe(false);
   });
-  it("rejects a missing role with 400", async () => {
-    const res = await post({ room: "r1", passcode: "letmein", identity: "c" });
-    expect(res.status).toBe(400);
+  it("returns 404 for an unknown code", async () => {
+    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x" })).status).toBe(404);
   });
-});
-
-describe("identity safety", () => {
-  it("never lets a rider take the coach identity", async () => {
-    const c = claims(await createToken({ role: "rider", room: "r1", identity: "coach" }, env));
-    expect(c.sub).toBe("rider-coach");
+  it("returns 400 for a missing role", async () => {
+    const { b, code } = await withSession();
+    expect((await post("/api/token", { code, identity: "x" }, b)).status).toBe(400);
   });
-  it("always gives the coach the fixed identity", async () => {
-    const c = claims(await createToken({ role: "coach", room: "r1", identity: "whoever" }, env));
-    expect(c.sub).toBe("coach");
+  it("returns 429 when rate limited", async () => {
+    const b = bindings({ LIMITER: { limit: async () => ({ success: false }) } });
+    expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x" }, b)).status).toBe(429);
   });
 });
