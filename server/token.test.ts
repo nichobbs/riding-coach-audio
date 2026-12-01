@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createToken, type ServerEnv } from "./token";
-import { app } from "./index";
+import { createApp } from "./index";
 import { sessionExists, type KVLike } from "./sessions";
 
 const env: ServerEnv = { apiKey: "devkey", apiSecret: "devsecret-devsecret-devsecret-12345" };
@@ -26,8 +26,10 @@ function claims(token: string) {
   return JSON.parse(atob(payload));
 }
 
-const post = (path: string, body: unknown, b = bindings()) =>
-  app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, b);
+const app = createApp({ listCoachIdentities: async () => [] });
+
+const post = (path: string, body: unknown, b = bindings(), a = app) =>
+  a.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, b);
 
 describe("createToken", () => {
   it("lets a coach publish microphone only, with name and attribute rights", async () => {
@@ -108,5 +110,32 @@ describe("POST /api/token", () => {
   it("returns 429 when rate limited", async () => {
     const b = bindings({ LIMITER: { limit: async () => ({ success: false }) } });
     expect((await post("/api/token", { role: "rider", code: "ZZZZZZ", identity: "x", name: "Jo" }, b)).status).toBe(429);
+  });
+});
+
+describe("single coach", () => {
+  async function setup(present: string[]) {
+    const b = bindings();
+    const a = createApp({ listCoachIdentities: async () => present });
+    const { code } = (await (await post("/api/session", {}, b, a)).json()) as { code: string };
+    return { a, b, code };
+  }
+  it("refuses a second coach with 409", async () => {
+    const { a, b, code } = await setup(["coach-zzz"]);
+    const res = await post("/api/token", { role: "coach", code, identity: "new", name: "Sam" }, b, a);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "coach_taken" });
+  });
+  it("lets the connected coach back in with her own identity", async () => {
+    const { a, b, code } = await setup(["coach-zzz"]);
+    expect((await post("/api/token", { role: "coach", code, identity: "zzz", name: "Sam" }, b, a)).status).toBe(200);
+  });
+  it("never blocks riders", async () => {
+    const { a, b, code } = await setup(["coach-zzz"]);
+    expect((await post("/api/token", { role: "rider", code, identity: "r1", name: "Jo" }, b, a)).status).toBe(200);
+  });
+  it("lets a coach in when none is connected", async () => {
+    const { a, b, code } = await setup([]);
+    expect((await post("/api/token", { role: "coach", code, identity: "new", name: "Sam" }, b, a)).status).toBe(200);
   });
 });
