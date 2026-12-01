@@ -3,7 +3,7 @@
   "short_name": "Lesson audio",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1b3a2f",
-  "theme_color": "#1b3a2f",
+  "background_color": "#eef2f1",
+  "theme_color": "#1b49d6",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

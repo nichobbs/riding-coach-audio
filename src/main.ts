@@ -1,3 +1,4 @@
+import "./styles.css";
 import { normalizeCode, parseJoinParams } from "./lib/joinParams";
 
 const root = document.getElementById("app")!;
