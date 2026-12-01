@@ -10,20 +10,35 @@ import { acquireWakeLock } from "../lib/wakeLock";
 
 export function mountRider(root: HTMLElement, params: JoinParams) {
   root.innerHTML = `
-    <h1>Lesson audio</h1>
-    <p id="who-am-i"></p>
-    <p id="status">Tap Join to hear your coach</p>
-    <button id="join">Join</button>
-    <button id="unlock" hidden>Tap to enable audio</button>
-    <p id="talking"></p>
-    <p id="mic" role="status"></p>
-    <button id="mute" hidden>Mute my mic</button>
-    <button id="become" disabled hidden>Become coach</button>
-    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label>
-    <p id="quality"></p>`;
+    <main class="stack">
+      <header class="stack-sm">
+        <h1>Lesson audio</h1>
+        <p class="muted" id="who-am-i"></p>
+      </header>
+      <div class="ring-wrap"><div class="ring waiting" id="ring"><span id="status" role="status">Tap Join to hear your coach</span></div></div>
+      <p id="talking" style="text-align:center;font-weight:700;min-height:1.5em"></p>
+      <div class="row" style="justify-content:center"><span class="chip" id="mic" role="status" hidden></span></div>
+      <button class="btn" id="join">Join lesson</button>
+      <button class="btn quiet" id="unlock" hidden>Tap to enable audio</button>
+      <section class="card stack">
+        <label class="field">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label>
+        <button class="btn quiet" id="mute" hidden>Mute my mic</button>
+      </section>
+      <button class="btn quiet" id="become" disabled hidden>Become coach</button>
+      <p id="quality" class="muted small"></p>
+    </main>`;
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>("#" + id)!;
   $("who-am-i").textContent = "Joining as " + params.name;
-  const status = (s: string) => ($("status").textContent = s);
+  const status = (s: string) => {
+    $("status").textContent = s;
+    $("ring").className = "ring " + (s.startsWith("Your turn") ? "replying" : s.startsWith("Listening") ? "listening" : "waiting");
+  };
+  const setMic = (text: string, air = false) => {
+    const m = $("mic");
+    m.textContent = text;
+    m.hidden = !text;
+    m.className = "chip" + (air ? " air" : "");
+  };
 
   const audioEls: HTMLMediaElement[] = [];
   let wake: { release(): Promise<void> } | null = null;
@@ -119,18 +134,13 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
         });
         await setGated(mode === "open");
         await setPlainMic(mode === "reply-window" && open);
-        $("mic").textContent = muted
-          ? "Mic muted"
-          : mode === "open"
-            ? "Mic open"
-            : plainMicOn
-              ? "Reply to your coach now"
-              : "";
+        if (plainMicOn) status("Your turn to reply");
+        $("ring").classList.toggle("speaking", speaking && addressed && !plainMicOn);
+        setMic(muted ? "Mic muted" : mode === "open" ? "Mic open" : plainMicOn ? "Mic live" : "", !muted && (mode === "open" || plainMicOn));
       } catch (err) {
         muted = true;
         $("mute").textContent = "Unmute my mic";
-        $("mic").textContent =
-          (err as Error).name === "NotAllowedError" ? "Microphone blocked: replies are off" : "Mic unavailable: replies are off";
+        setMic((err as Error).name === "NotAllowedError" ? "Microphone blocked: replies are off" : "Mic unavailable: replies are off");
       } finally {
         busy = false;
       }
@@ -140,7 +150,7 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
     room.on(RoomEvent.Disconnected, () => {
       clearInterval(timer);
       void gated?.stop();
-      status("Disconnected. Reload to rejoin.");
+      status("Disconnected. Reload the page to rejoin");
     });
     $("mute").hidden = false;
     $("become").hidden = false;
@@ -157,10 +167,10 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
     } catch {
       muted = true;
       $("mute").textContent = "Unmute my mic";
-      $("mic").textContent = "Microphone blocked: replies are off";
+      setMic("Microphone blocked: replies are off");
     }
     try {
-      status("Connecting...");
+      status("Connecting");
       const { token, url } = await fetchToken(params, Math.random().toString(36).slice(2, 8));
       const room = await connectToRoom(token, url);
       $("join").hidden = true;
@@ -180,7 +190,7 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
           if (i >= 0) audioEls.splice(i, 1);
         });
       });
-      room.on(RoomEvent.Reconnecting, () => status("Reconnecting..."));
+      room.on(RoomEvent.Reconnecting, () => status("Reconnecting"));
       room.on(RoomEvent.Reconnected, () => status("Listening"));
       room.on(RoomEvent.ConnectionQualityChanged, (q, p) => {
         if (p.isLocal) $("quality").textContent = "Connection: " + q;
