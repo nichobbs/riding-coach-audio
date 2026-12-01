@@ -14,6 +14,14 @@ One-way live audio from a coach to riders' earphones. The coach's phone detects 
 - Everyone opens the link or types the code on the landing page, then taps **Join as rider** or **Join as coach**.
 - Anyone with the code can join as coach, so only share it with people you trust. Codes expire after 12 hours.
 
+## Talking during a lesson
+- Everyone enters a name on the landing page. The coach sees riders by name.
+- **Talk to:** the coach picks Everyone or specific riders. Riders not selected hear nothing from her.
+- **Reply window:** after the coach stops speaking to a rider, that rider's mic opens for a few seconds (coach sets the length, default 5) so they can answer. The mic is fully released afterwards, so Bluetooth earphones stay in high-quality playback.
+- **Allow replies / Open mic (per rider):** replies can be switched off for a rider, or the rider can be given a continuously open, voice-activated mic.
+- **Group mode:** everyone's mic is voice-activated and everyone hears everyone.
+- Routing is enforced by each phone (publisher-side permissions), which is fine for a trusted group but not a security boundary.
+
 ## Manual test checklist (real phones)
 - [ ] iOS Safari and Android Chrome, installed as PWA
 - [ ] Rider joins, screen stays on, audio plays after the Join tap
@@ -23,3 +31,9 @@ One-way live audio from a coach to riders' earphones. The coach's phone detects 
 - [ ] Rider joins before coach: shows "Waiting for coach", then audio starts
 - [ ] Coach drops and reconnects: rider resumes without reload
 - [ ] Wrong code shows "Session not found. Check the code."
+- [ ] Bluetooth earbuds: measure the delay at the start of a reply window (is the first word clipped?)
+- [ ] Rider not selected by the coach hears nothing from her and never gets a reply window
+- [ ] Coach speaking again cancels an open reply window
+- [ ] Rider mic indicator on the phone goes away after the window closes (iOS and Android)
+- [ ] Group mode with three phones: everyone hears everyone, no feedback with earphones
+- [ ] Rider joining while specific riders are selected hears nothing until selected

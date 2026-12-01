@@ -140,6 +140,15 @@ export function mountRider(root: HTMLElement, params: JoinParams) {
     // Unlock audio inside the tap, before any await.
     const unlockCtx = new AudioContext();
     void unlockCtx.resume();
+    // Ask for mic permission now (then release the mic) so no prompt appears mid-lesson.
+    try {
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach((t) => t.stop());
+    } catch {
+      muted = true;
+      $("mute").textContent = "Unmute my mic";
+      $("mic").textContent = "Microphone blocked: replies are off";
+    }
     try {
       status("Connecting...");
       const { token, url } = await fetchToken(params, Math.random().toString(36).slice(2, 8));
